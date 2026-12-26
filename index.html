@@ -181,15 +181,15 @@
     .imp-box small{font-size:10px;color:#075985}
 
     /* PDF PREVIEW MODAL */
-    .pdf-modal{display:none;position:fixed;inset:0;background:rgba(6,36,44,.82);z-index:50;flex-direction:column;padding:8px}
+    .pdf-modal{display:none;position:fixed;inset:0;background:rgba(6,36,44,.82);z-index:50;flex-direction:column;padding:8px;padding-bottom:calc(16px + env(safe-area-inset-bottom, 0px));overflow:hidden}
     .pdf-modal.open{display:flex}
     .pdf-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#fff;padding:6px 8px;flex-shrink:0}
     .pdf-bar b{font-size:12.5px}
     .pdf-toggles{display:flex;align-items:center;justify-content:center;gap:14px;background:#fff;border-radius:12px;padding:8px 10px;margin:4px 0 8px;flex-shrink:0;font-size:11.5px;font-weight:700;color:var(--p0)}
     .pdf-toggles label{display:flex;align-items:center;gap:5px;cursor:pointer}
     .pdf-toggles input{width:16px;height:16px;accent-color:var(--b2)}
-    .pdf-scroll{flex:1;overflow:auto;display:flex;justify-content:center;align-items:flex-start;padding-bottom:8px}
-    .a4-sheet{background:#fff;color:#111;width:100%;max-width:720px;border:1.5px solid #222;padding:12px;direction:ltr;text-align:left;font-family:Arial,Tahoma,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.35)}
+    .pdf-scroll{flex:1;min-height:0;overflow:auto;display:flex;justify-content:center;align-items:flex-start;padding:8px 0 12px}
+    .a4-sheet{background:#fff;color:#111;width:min(100%,210mm);min-height:297mm;aspect-ratio:210/297;flex:0 0 auto;border:1.5px solid #222;padding:12mm;direction:ltr;text-align:left;font-family:Arial,Tahoma,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.35);transform-origin:top center}
     .a4-hdr{width:100%;border-collapse:collapse;border:1.5px solid #111;margin-bottom:8px}
     .a4-hdr td{border:1px solid #111;text-align:center;vertical-align:middle;padding:4px}
     .a4-hdr img{height:44px;width:auto;object-fit:contain;display:block;margin:0 auto}
@@ -206,15 +206,19 @@
     .a4-sign img{max-height:54px;max-width:120px;object-fit:contain}
     .a4-ftr{width:100%;border-collapse:collapse;border:1px solid #111;margin-top:10px;font-size:9px;font-weight:700}
     .a4-ftr td{border:1px solid #111;padding:3px 6px}
-    .pdf-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding-top:8px;flex-shrink:0}
+    .pdf-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding-top:8px;padding-bottom:env(safe-area-inset-bottom, 0px);flex-shrink:0}
+    @media(max-width:600px){.a4-sheet{width:100%;min-height:calc(100vw * 1.414);padding:4.5vw;aspect-ratio:210/297}}
+    @page{size:A4 portrait;margin:10mm}
     .btn.wa{background:#16A34A;border-color:#15803D;color:#fff}
 
     @media print{
-      body{background:#fff !important;overflow:visible !important}
+      @page{size:A4 portrait;margin:10mm}
+      html,body{width:210mm !important;height:auto !important;background:#fff !important;overflow:visible !important}
       .app,.pdf-bar,.pdf-toggles,.pdf-actions{display:none !important}
-      .pdf-modal{position:static !important;display:block !important;background:#fff !important;padding:0 !important}
-      .pdf-scroll{overflow:visible !important;padding:0 !important}
-      .a4-sheet{max-width:100% !important;box-shadow:none !important;border:1.5px solid #000 !important}
+      .pdf-modal{position:static !important;display:block !important;background:#fff !important;padding:0 !important;overflow:visible !important}
+      .pdf-scroll{display:block !important;overflow:visible !important;padding:0 !important}
+      .a4-sheet{width:190mm !important;min-height:277mm !important;max-width:none !important;aspect-ratio:auto !important;padding:0 !important;box-shadow:none !important;border:1px solid #000 !important;transform:none !important;break-inside:avoid}
+      .a4-hdr,.a4-tbl,.a4-sign,.a4-ftr{break-inside:avoid}
     }
 
   </style>
@@ -1044,10 +1048,20 @@ function sharePdfWhatsApp(){
     d.response ? `ملاحظات: ${d.response}` : '',
     d.link ? `الرابط: ${d.link}` : ''
   ].filter(Boolean).join('\n');
-  window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank');
+  const url = 'https://wa.me/?text=' + encodeURIComponent(msg);
+  if(window.ReactNativeWebView && window.ReactNativeWebView.postMessage){
+    window.ReactNativeWebView.postMessage(JSON.stringify({type:'external',url}));
+  }else{
+    window.open(url, '_blank');
+  }
 }
 
 function printOrSavePdf(){
+  if(window.ReactNativeWebView && window.ReactNativeWebView.postMessage){
+    const payload = '<!DOCTYPE html>' + document.documentElement.outerHTML;
+    window.ReactNativeWebView.postMessage(JSON.stringify({type:'print',html:payload}));
+    return;
+  }
   window.print();
 }
 
