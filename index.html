@@ -1058,7 +1058,9 @@ function sharePdfWhatsApp(){
 
 function printOrSavePdf(){
   if(window.ReactNativeWebView && window.ReactNativeWebView.postMessage){
-    const payload = '<!DOCTYPE html>' + document.documentElement.outerHTML;
+    const styles = Array.from(document.querySelectorAll('style')).map(s => s.textContent).join('\\n');
+    const sheet = document.getElementById('a4-sheet').outerHTML;
+    const payload = '<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>' + styles + '\\n@page{size:A4 portrait;margin:10mm}html,body{margin:0;padding:0;background:#fff!important;overflow:visible!important}.a4-sheet{width:190mm!important;min-height:277mm!important;max-width:none!important;aspect-ratio:auto!important;padding:0!important;box-shadow:none!important;border:1px solid #000!important}</style></head><body>' + sheet + '</body></html>';
     window.ReactNativeWebView.postMessage(JSON.stringify({type:'print',html:payload}));
     return;
   }
