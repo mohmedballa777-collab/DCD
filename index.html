@@ -181,7 +181,7 @@
     .imp-box small{font-size:10px;color:#075985}
 
     /* PDF PREVIEW MODAL */
-    .pdf-modal{display:none;position:fixed;inset:0;background:rgba(6,36,44,.82);z-index:50;flex-direction:column;padding:8px;padding-bottom:calc(16px + env(safe-area-inset-bottom, 0px));overflow:hidden}
+    .pdf-modal{display:none;position:fixed;inset:0;background:rgba(6,36,44,.82);z-index:50;flex-direction:column;padding:8px}
     .pdf-modal.open{display:flex}
     .pdf-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#fff;padding:6px 8px;flex-shrink:0}
     .pdf-bar b{font-size:12.5px}
@@ -206,19 +206,15 @@
     .a4-sign img{max-height:54px;max-width:120px;object-fit:contain}
     .a4-ftr{width:100%;border-collapse:collapse;border:1px solid #111;margin-top:10px;font-size:9px;font-weight:700}
     .a4-ftr td{border:1px solid #111;padding:3px 6px}
-    .pdf-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding-top:8px;padding-bottom:env(safe-area-inset-bottom, 0px);flex-shrink:0}
-
-    @page{size:A4 portrait;margin:10mm}
+    .pdf-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding-top:8px;flex-shrink:0}
     .btn.wa{background:#16A34A;border-color:#15803D;color:#fff}
 
     @media print{
-      @page{size:A4 portrait;margin:10mm}
-      html,body{width:210mm !important;height:auto !important;background:#fff !important;overflow:visible !important}
+      body{background:#fff !important;overflow:visible !important}
       .app,.pdf-bar,.pdf-toggles,.pdf-actions{display:none !important}
-      .pdf-modal{position:static !important;display:block !important;background:#fff !important;padding:0 !important;overflow:visible !important}
-      .pdf-scroll{display:block !important;overflow:visible !important;padding:0 !important}
-      .a4-sheet{width:190mm !important;min-height:277mm !important;max-width:none !important;aspect-ratio:auto !important;padding:0 !important;box-shadow:none !important;border:1px solid #000 !important;transform:none !important;break-inside:avoid}
-      .a4-hdr,.a4-tbl,.a4-sign,.a4-ftr{break-inside:avoid}
+      .pdf-modal{position:static !important;display:block !important;background:#fff !important;padding:0 !important}
+      .pdf-scroll{overflow:visible !important;padding:0 !important}
+      .a4-sheet{max-width:100% !important;box-shadow:none !important;border:1.5px solid #000 !important}
     }
 
   </style>
@@ -473,10 +469,11 @@
     <div class="scroll">
       <div class="panel">
         <h3>رابط تطبيق الويب (Apps Script URL)</h3>
-        <p>الصق الرابط الذي ينتهي بـ <code>/exec</code> ليقرأ التطبيق البيانات ويحفظ الإضافات والتعديلات مباشرة في قوقل شيت:</p>
+        <p>تم تثبيت رابط الشيت الرسمي داخل التطبيق تلقائياً (يعمل مباشرة على أندرويد وآيفون). يمكنك تغييره عند الحاجة أو الضغط على <b>الرابط الرسمي</b> لاستعادته:</p>
         <input id="api-url" placeholder="https://script.google.com/macros/s/.../exec" style="direction:ltr" />
         <div class="btn-row">
           <button class="btn pri" type="button" onclick="saveApi()">حفظ وتحديث البيانات</button>
+          <button class="btn" type="button" onclick="resetApi()">الرابط الرسمي</button>
         </div>
       </div>
     </div>
@@ -583,7 +580,10 @@ window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPro
 document.getElementById('btn-install').onclick=async()=>{if(!deferredPrompt)return;deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null;document.getElementById('install-bar').classList.remove('show')};
 
 let docs=[], curFilter='ALL', editingDoc=null;
-let API_URL=localStorage.getItem('petronor_api_url')||'';
+const DEFAULT_API_URL='https://script.google.com/macros/s/AKfycbzywztqC7nq6uwDYnuafaQJad0RScX7jFEmQuvBosMopVfmxM7LJ6JkKx5yaWkEQaa8/exec';
+let storedApiUrl=(localStorage.getItem('petronor_api_url')||'').trim();
+let API_URL=(storedApiUrl&&storedApiUrl.startsWith('https://script.google.com/macros/'))?storedApiUrl:DEFAULT_API_URL;
+try{localStorage.setItem('petronor_api_url',API_URL);}catch(e){}
 document.getElementById('api-url').value=API_URL;
 try{const cached=JSON.parse(localStorage.getItem('petronor_docs_cache')||'[]');if(Array.isArray(cached))docs=cached}catch(e){}
 
@@ -593,23 +593,37 @@ function stCls(s){s=String(s||'').toLowerCase();if(s==='approved')return'approve
 function esc(v){return String(v||'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
 
 function saveApi(){
-  API_URL=document.getElementById('api-url').value.trim();
-  localStorage.setItem('petronor_api_url',API_URL);
+  const raw=document.getElementById('api-url').value.trim().replace(/^Https:/i,'https:');
+  if(!raw){resetApi();return;}
+  if(!raw.startsWith('https://script.google.com/macros/')||!raw.includes('/exec')){
+    toast('تأكد أن الرابط ينتهي بـ /exec');
+    return;
+  }
+  API_URL=raw;
+  document.getElementById('api-url').value=API_URL;
+  try{localStorage.setItem('petronor_api_url',API_URL);}catch(e){}
   toast('تم حفظ الرابط');go('home');syncSheet();
+}
+function resetApi(){
+  API_URL=DEFAULT_API_URL;
+  document.getElementById('api-url').value=API_URL;
+  try{localStorage.setItem('petronor_api_url',API_URL);}catch(e){}
+  toast('تمت استعادة الرابط الرسمي');go('home');syncSheet();
 }
 
 function clearCache(){
   localStorage.removeItem('petronor_docs_cache');
+  if(!API_URL)API_URL=DEFAULT_API_URL;
   docs=[];updateUI();syncSheet();
 }
 
 async function syncSheet(){
   updateUI();
   const stEl=document.getElementById('sync-status');
-  if(!API_URL){stEl.textContent='الحالة: لم تتم إضافة رابط الشيت بعد';return}
+  if(!API_URL){API_URL=DEFAULT_API_URL;document.getElementById('api-url').value=API_URL;}
   stEl.textContent='الحالة: جاري المزامنة...';
   try{
-    const r=await fetch(API_URL+(API_URL.includes('?')?'&':'?')+'action=list');
+    const r=await fetch(API_URL+(API_URL.includes('?')?'&':'?')+'action=list',{cache:'no-store'});
     const data=await r.json();
     if(Array.isArray(data)){
       docs=data;
@@ -1048,25 +1062,15 @@ function sharePdfWhatsApp(){
     d.response ? `ملاحظات: ${d.response}` : '',
     d.link ? `الرابط: ${d.link}` : ''
   ].filter(Boolean).join('\n');
-  const url = 'https://wa.me/?text=' + encodeURIComponent(msg);
-  if(window.ReactNativeWebView && window.ReactNativeWebView.postMessage){
-    window.ReactNativeWebView.postMessage(JSON.stringify({type:'external',url}));
-  }else{
-    window.open(url, '_blank');
-  }
+  window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank');
 }
 
 function printOrSavePdf(){
-  if(window.ReactNativeWebView && window.ReactNativeWebView.postMessage){
-    const styles = Array.from(document.querySelectorAll('style')).map(s => s.textContent).join('\\n');
-    const sheet = document.getElementById('a4-sheet').outerHTML;
-    const payload = '<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>' + styles + '\\n@page{size:A4 portrait;margin:10mm}html,body{margin:0;padding:0;background:#fff!important;overflow:visible!important}.a4-sheet{width:190mm!important;min-height:277mm!important;max-width:none!important;aspect-ratio:auto!important;padding:0!important;box-shadow:none!important;border:1px solid #000!important}</style></head><body>' + sheet + '</body></html>';
-    window.ReactNativeWebView.postMessage(JSON.stringify({type:'print',html:payload}));
-    return;
-  }
   window.print();
 }
 
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&(!docs.length||!API_URL)){if(!API_URL)API_URL=DEFAULT_API_URL;syncSheet();}});
+window.addEventListener('online',()=>{if(!API_URL)API_URL=DEFAULT_API_URL;syncSheet();});
 loadImages();
 syncSheet();
 </script>
@@ -1090,5 +1094,5 @@ syncSheet();
     </div>
   </div>
 
-<script src="https://future-owner-api2.mohmedballa777.workers.dev/future-connect.js" data-app="warehouse"></script></body>
+</body>
 </html>
